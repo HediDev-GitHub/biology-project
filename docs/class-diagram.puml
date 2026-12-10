@@ -1,0 +1,118 @@
+@startuml BioLab Manager - Class Diagram
+title BioLab Manager - Class Diagram
+
+class Person <<abstract>> {
+  -id : int
+  -firstName : String
+  -lastName : String
+  -phone : String
+  +Person(firstName : String, lastName : String, phone : String)
+  +Person(id : int, firstName : String, lastName : String, phone : String)
+  +getId() : int
+  +setId(id : int) : void
+  +getFirstName() : String
+  +getLastName() : String
+  +getPhone() : String
+  +getFullName() : String
+}
+
+class Patient {
+  -dateOfBirth : LocalDate
+  -gender : String
+  -address : String
+  +Patient(firstName : String, lastName : String, phone : String, dateOfBirth : LocalDate, gender : String, address : String)
+  +Patient(id : int, firstName : String, lastName : String, phone : String, dateOfBirth : LocalDate, gender : String, address : String)
+  +getDateOfBirth() : LocalDate
+  +getGender() : String
+  +getAddress() : String
+  +getAge() : int
+}
+
+class Technician {
+  -specialization : String
+  +Technician(firstName : String, lastName : String, phone : String, specialization : String)
+  +Technician(id : int, firstName : String, lastName : String, phone : String, specialization : String)
+  +getSpecialization() : String
+}
+
+class Measurement {
+  -id : int
+  -patientId : int
+  -technicianId : int
+  -type : MeasurementType
+  -value : double
+  -unit : String
+  -date : LocalDateTime
+  -notes : String
+  +Measurement(patientId : int, technicianId : int, type : MeasurementType, value : double, unit : String, date : LocalDateTime, notes : String)
+  +Measurement(id : int, patientId : int, technicianId : int, type : MeasurementType, value : double, unit : String, date : LocalDateTime, notes : String)
+  +getId() : int
+  +setId(id : int) : void
+  +getPatientId() : int
+  +getTechnicianId() : int
+  +getType() : MeasurementType
+  +getValue() : double
+  +getUnit() : String
+  +getDate() : LocalDateTime
+  +getNotes() : String
+  +getFormattedResult() : String
+}
+
+enum MeasurementType {
+  BLOOD_GLUCOSE
+  HEMOGLOBIN
+  CHOLESTEROL
+  WHITE_BLOOD_CELLS
+  RED_BLOOD_CELLS
+  PLATELETS
+  BLOOD_PRESSURE
+  OTHER
+}
+
+interface PatientRepository {
+  +findAll() : List<Patient>
+  +findById(id : int) : Optional<Patient>
+  +save(patient : Patient) : Patient
+  +delete(id : int) : void
+}
+
+interface TechnicianRepository {
+  +findAll() : List<Technician>
+  +findById(id : int) : Optional<Technician>
+  +save(technician : Technician) : Technician
+  +delete(id : int) : void
+}
+
+interface MeasurementRepository {
+  +findByPatientId(patientId : int) : List<Measurement>
+  +save(measurement : Measurement) : Measurement
+  +delete(id : int) : void
+}
+
+class LabService {
+  +registerPatient(patient : Patient) : Patient
+  +registerTechnician(technician : Technician) : Technician
+  +addMeasurement(measurement : Measurement) : Measurement
+  +getPatients() : List<Patient>
+  +getPatientById(id : int) : Optional<Patient>
+  +getTechnicians() : List<Technician>
+  +getTechnicianById(id : int) : Optional<Technician>
+  +getPatientMeasurements(patientId : int) : List<Measurement>
+  +deletePatient(id : int) : void
+  +deleteTechnician(id : int) : void
+  +deleteMeasurement(id : int) : void
+}
+
+Patient --|> Person
+Technician --|> Person
+
+Patient "1" -- "0..*" Measurement : has
+Technician "1" -- "0..*" Measurement : records
+
+Measurement --> MeasurementType : type
+
+LabService --> PatientRepository : uses
+LabService --> TechnicianRepository : uses
+LabService --> MeasurementRepository : uses
+
+@enduml

@@ -1,0 +1,22 @@
+# Compiled classes
+*.class
+
+# IntelliJ IDEA local workspace
+.idea/
+*.iml
+
+# Build output
+out/
+bin/
+
+# Local database credentials (never commit real credentials)
+config/db.properties
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary and log files
+*.log
+*.tmp
