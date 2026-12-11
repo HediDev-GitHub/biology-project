@@ -3,7 +3,8 @@
 BioLab Manager is a Java desktop application for managing biological laboratory
 records. It allows laboratory personnel to register patients and technicians,
 record biological measurements, and browse each patient's measurement history
-through a graphical interface backed by a MySQL database.
+through a graphical interface backed by a database — an embedded SQLite file
+by default (no setup needed), or MySQL when `config/db.properties` is present.
 
 > **Educational project disclaimer:** BioLab Manager was developed as part of a
 > university Object-Oriented Programming course. It is a laboratory *record
@@ -13,6 +14,7 @@ through a graphical interface backed by a MySQL database.
 
 ## Table of Contents
 
+- [Run It Instantly (No Setup)](#run-it-instantly-no-setup)
 - [Features](#features)
 - [Technology Stack](#technology-stack)
 - [Architecture](#architecture)
@@ -28,6 +30,59 @@ through a graphical interface backed by a MySQL database.
 - [Testing and Verification](#testing-and-verification)
 - [Author](#author)
 - [License](#license)
+
+## Run It Instantly (No Setup)
+
+For people who should not have to install Java or a database server, use a
+self-contained bundle. It includes a Java runtime and an embedded SQLite
+database that is created automatically on first launch — no configuration,
+no accounts, no command line.
+
+- **Windows:** download `BioLabManager-Windows.zip`, extract it anywhere
+  (e.g. the Desktop), and double-click **`BioLabManager.exe`**.
+- **Ubuntu/Linux:** download `BioLabManager-Linux.tar.gz`, extract it, and
+  run `./BioLabManager/BioLabManager` (if your file manager blocks it, run
+  `chmod +x BioLabManager/BioLabManager` once in a terminal). The `./run.sh`
+  script in this repository does the same and can also download a portable
+  Java runtime if none is installed.
+- **Anywhere with Java 17:** `java -jar BioLabManager.jar`.
+
+Your records are stored in a `data` folder **next to the app**
+(`data\biolab.db` on Windows). Moving the whole extracted folder moves your
+data with it; to back up, copy that `data` folder.
+
+### How your data is handled (no database setup anywhere)
+
+- **Nothing to install or configure.** There is no database server, account,
+  password, or settings file for bundled-app users to worry about. On the
+  very first launch the app automatically creates its database file and
+  tables; after that it just opens them like any other file.
+- **Keep the whole folder together.** Always move, copy, or back up the
+  entire `BioLabManager` folder — not just `BioLabManager.exe`. The exe alone
+  has no records in it. Each extracted copy has its **own separate database**
+  (extracting the zip twice creates two independent apps whose data does not
+  sync), so use one folder as "the" app.
+- **Extract to a writable place** such as the Desktop, Documents, or home
+  folder — not `C:\Program Files`, where Windows forbids apps from creating
+  their `data` folder. If the app cannot create its database it tells you so
+  at startup instead of failing silently.
+- **Back up:** close the app and copy the `data` folder somewhere safe.
+  **Restore:** close the app and put that `data` folder back next to the app.
+- **Deleting the folder deletes the records** — the database is that one file
+  (`data\biolab.db`), so treat the folder like a precious document.
+
+To build these bundles yourself you need a JDK 17, then run
+`build-windows.bat` (Windows) or `./build-linux.sh` (Ubuntu; run
+`chmod +x build-linux.sh run.sh` once first). They compile
+the app and produce `dist\BioLabManager\` (plus `BioLabManager-Windows.zip`),
+`dist/BioLabManager/` (plus `BioLabManager-Linux.tar.gz`), and the portable
+`dist/BioLabManager.jar`. The double-click launchers are `run.bat` and
+`./run.sh`.
+
+> The embedded database is only the default for instant use. If
+> `config/db.properties` exists next to the app, BioLab Manager keeps using
+> MySQL exactly as described in [Database Configuration](#database-configuration)
+> below.
 
 ## Features
 
@@ -47,9 +102,12 @@ Implemented features:
   measurement values are checked in the service layer before anything is
   saved. Measurements can only be recorded for patients and technicians that
   exist.
-- **MySQL persistence** — all records are stored in MySQL through JDBC
-  prepared statements, with foreign keys keeping measurements attached to
-  their patient and technician.
+- **Database persistence** — all records are stored through JDBC prepared
+  statements, with foreign keys keeping measurements attached to their patient
+  and technician. The bundled apps use an embedded SQLite file automatically;
+  with a `config/db.properties` present, the same code uses MySQL instead (see
+  [Run It Instantly](#run-it-instantly-no-setup) and
+  [Database Configuration](#database-configuration)).
 
 ## Technology Stack
 
@@ -57,15 +115,16 @@ Implemented features:
 |---|---|
 | Java 17 | Programming language |
 | Java Swing | Desktop graphical interface (Event Dispatch Thread) |
-| MySQL | Relational database |
-| JDBC (MySQL Connector/J) | Database connectivity |
+| MySQL | Relational database (optional developer mode, see below) |
+| SQLite (embedded) | Default database for the instant-run bundles — one auto-created file, no server |
+| JDBC (MySQL Connector/J + SQLite JDBC) | Database connectivity |
 | PlantUML | UML class diagrams |
 | Git / GitHub | Version control and hosting |
 | IntelliJ IDEA | Development environment |
 
 The project is a plain Java project: **no Maven, no Gradle, no frameworks**
 (no Spring, no Hibernate, no JavaFX). Only the standard library plus the
-MySQL Connector/J driver is used.
+MySQL Connector/J and SQLite JDBC drivers is used.
 
 ## Architecture
 
@@ -76,9 +135,9 @@ never on SQL classes directly.
 ```
 Swing Panels (ui)  -->  LabService (service)  -->  Repository interfaces (repository)
                                                           |
-                                              MySQL implementations (repository.mysql)
-                                                          |
-                                              DatabaseConnection (database) --> MySQL
+                                               MySQL implementations (repository.mysql)
+                                                           |
+                                               DatabaseConnection (database) --> MySQL or embedded SQLite
 Model classes (model) are shared by every layer and contain no Swing or SQL code.
 ```
 
@@ -88,7 +147,7 @@ Model classes (model) are shared by every layer and contain no Swing or SQL code
 | `repository` | Interfaces defining CRUD contracts (`PatientRepository`, `TechnicianRepository`, `MeasurementRepository`). |
 | `repository.mysql` | JDBC/MySQL implementations of the interfaces using `PreparedStatement` and try-with-resources. |
 | `service` | `LabService`: business rules, validation, and coordination of repositories. Swing code never talks to the database directly. |
-| `database` | `DatabaseConnection`: creates connections from a local properties file. |
+| `database` | `DatabaseConnection`: MySQL connections from a local properties file when `config/db.properties` exists; otherwise an embedded SQLite database (`data/biolab.db` next to the app) created automatically on first run. |
 | `ui` | `MainFrame` dashboard plus `PatientPanel`, `TechnicianPanel`, `MeasurementPanel`. Panels only call `LabService`. |
 | `Main` | Entry point: wires the MySQL repositories into `LabService` and shows the window on the EDT. |
 
@@ -97,7 +156,11 @@ Model classes (model) are shared by every layer and contain no Swing or SQL code
 The class diagram source is available at
 [`docs/class-diagram.puml`](docs/class-diagram.puml) (PlantUML). Render it
 with any PlantUML tool (for example the PlantUML extension in your IDE or an
-online PlantUML editor) or open it in StarUML-compatible notation.
+online PlantUML editor) or open it in StarUML-compatible notation. A rendered
+4K PNG is available at
+[`docs/class-diagram-3840x2160.png`](docs/class-diagram-3840x2160.png):
+
+![BioLab Manager class diagram](docs/class-diagram-3840x2160.png)
 
 It shows:
 
@@ -114,8 +177,12 @@ biology-project/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── run.bat / run.sh              (double-click / one-command launchers)
+├── build-windows.bat             (builds the Windows bundle + zip)
+├── build-linux.sh                (builds the Ubuntu bundle + tar.gz)
 ├── docs/
 │   ├── class-diagram.puml
+│   ├── class-diagram-3840x2160.png   (rendered class diagram, 4K)
 │   └── screenshots/            (patients.png, technicians.png, measurements.png)
 ├── lib/
 │   └── mysql-connector-j.jar   (downloaded locally, see Installation)
@@ -156,6 +223,12 @@ biology-project/
 
 ## Database Configuration
 
+> **Bundled-app users: skip this whole section.** The instant-run bundles use
+> an embedded SQLite database that the app creates and manages by itself —
+> nobody needs to install a database server or write any configuration. This
+> section is only for the optional MySQL/developer setup, which is used
+> automatically whenever a `config/db.properties` file exists next to the app.
+
 1. **Install MySQL Server** (e.g. from
    [dev.mysql.com](https://dev.mysql.com/downloads/mysql/)) and start the
    MySQL service. MySQL Workbench is a convenient graphical tool.
@@ -187,6 +260,10 @@ biology-project/
 
 ## Installation
 
+> Just want to use the app? Skip this section and follow
+> [Run It Instantly](#run-it-instantly-no-setup) instead — no Java, database,
+> or configuration needed. The steps below are for running from source.
+
 1. Clone the repository:
 
    ```bash
@@ -206,8 +283,13 @@ biology-project/
    - in IntelliJ IDEA: *File → Project Structure → Libraries → + → Java* and
      select the jar.
 
-4. Create the database and `config/db.properties` as described in
-   [Database Configuration](#database-configuration).
+4. *(Optional, MySQL mode only)* Create the database and
+   `config/db.properties` as described in
+   [Database Configuration](#database-configuration). Without
+   `config/db.properties` the app falls back to its embedded SQLite database
+   and still runs — the SQLite driver (step 3's equivalent,
+   `lib/sqlite-jdbc-3.40.1.0.jar`, also downloadable from Maven Central) must
+   be on the classpath instead.
 
 ## How to Run
 
@@ -218,22 +300,33 @@ $files = Get-ChildItem -Recurse -Path "src" -Filter *.java | ForEach-Object { $_
 javac -d out $files
 ```
 
-Run the application (adjust the jar file name to the version you downloaded):
+Run the application from the project root (adjust the jar file name to the
+version you downloaded). With `config/db.properties` present this uses MySQL;
+without it, put the SQLite driver on the classpath and the embedded database
+is used:
 
 ```powershell
+# MySQL mode
 java -cp "out;lib/mysql-connector-j.jar" com.endlosoft.biolab.Main
+# Embedded SQLite mode (no database setup)
+java -cp "out;lib/sqlite-jdbc-3.40.1.0.jar" com.endlosoft.biolab.Main
 ```
+
+Or simply double-click `run.bat` / run `./run.sh` in the project root.
 
 In IntelliJ IDEA, run the `com.endlosoft.biolab.Main` main class with the
 driver on the module classpath instead.
 
 Common startup problems:
 
-- *"Database configuration not found"* — create `config/db.properties` from
-  the example (see above).
-- *"No suitable driver found"* — MySQL Connector/J is not on the classpath.
-- *"Communications link failure"* — the MySQL server is not running, or the
-  URL/host/port in `db.properties` is wrong.
+- *"Could not create data directory"* — the embedded database cannot be
+  created next to the app. Move the app folder to a writable location
+  (Desktop, Documents, home folder) — not `C:\Program Files`.
+- *"No suitable driver found"* — the JDBC driver for the selected mode
+  (MySQL Connector/J, or the SQLite driver for embedded mode) is not on the
+  classpath.
+- *"Communications link failure"* (MySQL mode only) — the MySQL server is not
+  running, or the URL/host/port in `db.properties` is wrong.
 
 ## Screenshots
 

@@ -8,6 +8,13 @@
 # Build output
 out/
 bin/
+dist/
+dist-build/
+data/
+.runtime/
+
+# Downloaded JDBC drivers (see build-windows.bat / build-linux.sh)
+lib/*.jar
 
 # Local database credentials (never commit real credentials)
 config/db.properties
